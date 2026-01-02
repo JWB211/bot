@@ -5,6 +5,8 @@ import os
 from datetime import datetime, timedelta
 from flask import Flask
 import threading
+import requests
+import time
 
 # ------------------ WEB SERVER ------------------
 
@@ -17,6 +19,21 @@ def home():
 def run_web():
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
+
+def keep_alive():
+    url = os.getenv("RENDER_EXTERNAL_URL")
+    if not url:
+        print("RENDER_EXTERNAL_URL not set; keep-alive disabled.")
+        return
+
+    while True:
+        try:
+            r = requests.get(url)
+            print(f"Keep-alive ping: {r.status_code}")
+        except Exception as e:
+            print(f"Keep-alive error: {e}")
+
+        time.sleep(300)  # 5 minutes
 
 # ------------------ DISCORD BOT ------------------
 
@@ -198,4 +215,5 @@ async def on_ready():
 
 if __name__ == "__main__":
     threading.Thread(target=run_web).start()
+    threading.Thread(target=keep_alive).start()
     bot.run(TOKEN)
