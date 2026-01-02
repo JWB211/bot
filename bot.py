@@ -3,6 +3,22 @@ from discord.ext import commands, tasks
 import json
 import os
 from datetime import datetime, timedelta
+from flask import Flask
+import threading
+
+# ------------------ WEB SERVER ------------------
+
+app = Flask(__name__)
+
+@app.route("/")
+def home():
+    return "Discord bot is running."
+
+def run_web():
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
+
+# ------------------ DISCORD BOT ------------------
 
 TOKEN = os.getenv("DISCORD_TOKEN")
 DATA_FILE = "data.json"
@@ -26,7 +42,7 @@ def save_data(data):
 
 reminders = load_data()
 
-# ------------------ HELPERS ------------------
+# ------------------ ADMIN CHECK ------------------
 
 def is_admin(member: discord.Member):
     perms = member.guild_permissions
@@ -92,11 +108,9 @@ async def admin_setup(
     message: str,
     interval_days: int = 7
 ):
-    """Admin: create or overwrite a reminder for a user"""
-
     if not is_admin(interaction.user):
         await interaction.response.send_message(
-            "❌ You don’t have permission to do this.",
+            "❌ You don’t have permission.",
             ephemeral=True
         )
         return
@@ -113,9 +127,7 @@ async def admin_setup(
     save_data(reminders)
 
     await interaction.response.send_message(
-        f"✅ Reminder set for {user.mention}\n"
-        f"Message: **{message}**\n"
-        f"Interval: **{interval_days} days**",
+        f"✅ Reminder set for {user.mention}",
         ephemeral=True
     )
 
@@ -125,8 +137,6 @@ async def admin_edit_message(
     user: discord.User,
     new_message: str
 ):
-    """Admin: edit a user’s reminder message"""
-
     if not is_admin(interaction.user):
         await interaction.response.send_message(
             "❌ You don’t have permission.",
@@ -155,8 +165,6 @@ async def admin_stop(
     interaction: discord.Interaction,
     user: discord.User
 ):
-    """Admin: stop a user’s reminder"""
-
     if not is_admin(interaction.user):
         await interaction.response.send_message(
             "❌ You don’t have permission.",
@@ -186,4 +194,8 @@ async def on_ready():
     reminder_loop.start()
     print(f"Logged in as {bot.user}")
 
-bot.run(TOKEN)
+# ------------------ START BOTH ------------------
+
+if __name__ == "__main__":
+    threading.Thread(target=run_web).start()
+    bot.run(TOKEN)
